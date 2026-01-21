@@ -1,0 +1,206 @@
+/********************************** (C) COPYRIGHT *******************************
+ * File Name          : main.c
+ * Author             : WCH
+ * Version            : V1.0.0
+ * Date               : 2023/12/25
+ * Description        : Main program body.
+ *********************************************************************************
+ * Copyright (c) 2021 Nanjing Qinheng Microelectronics Co., Ltd.
+ * Attention: This software (modified or not) and binary are used for 
+ * microcontroller manufactured by Nanjing Qinheng Microelectronics.
+ *******************************************************************************/
+
+/*
+ *@Note
+ *Multiprocessor communication mode routine:
+ *Master:USART1_Tx(PD5)\USART1_Rx(PD6).
+ *This routine demonstrates that USART1 receives the data sent by CH341 and inverts
+ *it and sends it (baud rate 115200).
+ *
+ *Hardware connection: PD5 -- Rx
+ *                     PD6 -- Tx
+ *
+ */
+
+#include "debug.h"
+
+/* Global define */
+
+/* Global Variable */
+vu8 val;
+
+void APP_GPIO_INIT(void)
+{
+    GPIO_InitTypeDef GPIO_InitSr = {0};
+    RCC_APB2PeriphClockCmd(RCC_APB2Periph_AFIO | RCC_APB2Periph_GPIOA | RCC_APB2Periph_GPIOC | RCC_APB2Periph_GPIOD, ENABLE);
+
+#ifdef SOP8
+    
+    // Pin 1 is used for USART and timer input
+
+#endif
+#ifdef BOB
+    // Pin 1 (PD4) is used for high debug output
+    GPIO_InitSr.GPIO_Pin = GPIO_Pin_4;
+    GPIO_InitSr.GPIO_Mode = GPIO_Mode_Out_PP;
+    GPIO_InitSr.GPIO_Speed = GPIO_Speed_50MHz;
+    GPIO_Init(GPIOD, &GPIO_InitSr);
+
+    // Pin 2 (PD5) is used for low debug output
+    GPIO_InitSr.GPIO_Pin = GPIO_Pin_5;
+    GPIO_InitSr.GPIO_Mode = GPIO_Mode_Out_PP;
+    GPIO_InitSr.GPIO_Speed = GPIO_Speed_50MHz;
+    GPIO_Init(GPIOD, &GPIO_InitSr);
+
+    // Pin 3 (PD6) is used for USART and EXTI
+    GPIO_InitSr.GPIO_Pin = GPIO_Pin_6;
+    GPIO_InitSr.GPIO_Mode = GPIO_Mode_IPU;
+    GPIO_InitSr.GPIO_Speed = GPIO_Speed_50MHz;
+    GPIO_Init(GPIOD, &GPIO_InitSr);
+
+    // Pin 5 (PA1) is used for timer input
+    GPIO_InitSr.GPIO_Pin = GPIO_Pin_1;
+    GPIO_InitSr.GPIO_Mode = GPIO_Mode_IPU;
+    GPIO_InitSr.GPIO_Speed = GPIO_Speed_10MHz;
+    GPIO_Init(GPIOA, &GPIO_InitSr);
+
+    // Pin 6 (PA2) is used for output
+    GPIO_InitSr.GPIO_Pin = GPIO_Pin_2;
+    GPIO_InitSr.GPIO_Mode = GPIO_Mode_Out_PP;
+    GPIO_InitSr.GPIO_Speed = GPIO_Speed_50MHz;
+    GPIO_Init(GPIOA, &GPIO_InitSr);
+
+    // Pin 8 (PD0) is used for main output
+    GPIO_InitSr.GPIO_Pin = GPIO_Pin_0;
+    GPIO_InitSr.GPIO_Mode = GPIO_Mode_Out_PP;
+    GPIO_InitSr.GPIO_Speed = GPIO_Speed_50MHz;
+    GPIO_Init(GPIOD, &GPIO_InitSr);
+
+    // Pin 10 (PC0) is used for debug output
+    GPIO_InitSr.GPIO_Pin = GPIO_Pin_0;
+    GPIO_InitSr.GPIO_Mode = GPIO_Mode_Out_PP;
+    GPIO_InitSr.GPIO_Speed = GPIO_Speed_50MHz;
+    GPIO_Init(GPIOC, &GPIO_InitSr);
+
+    // Pin 17 (PC7) is used for timer input (T1CH2) because PA1 is taken
+    // on the BOB
+    GPIO_InitSr.GPIO_Pin = GPIO_Pin_7;
+    GPIO_InitSr.GPIO_Mode = GPIO_Mode_IPU;
+    GPIO_InitSr.GPIO_Speed = GPIO_Speed_50MHz;
+    GPIO_Init(GPIOC, &GPIO_InitSr);
+
+    GPIO_PinRemapConfig(GPIO_PartialRemap1_TIM1, ENABLE);
+
+#endif
+
+    return;
+}
+
+void APP_INTC_INIT(void)
+{
+    EXTI_InitTypeDef EXTI_InitSr = {0};
+    NVIC_InitTypeDef NVIC_InitSr = {0};
+
+    GPIO_EXTILineConfig(GPIO_PortSourceGPIOD, GPIO_PinSource6);
+    EXTI_InitSr.EXTI_Line = EXTI_Line6;
+    EXTI_InitSr.EXTI_Mode = EXTI_Mode_Interrupt;
+    EXTI_InitSr.EXTI_Trigger = EXTI_Trigger_Rising_Falling;
+    EXTI_InitSr.EXTI_LineCmd = ENABLE;
+    EXTI_Init(&EXTI_InitSr);
+
+    NVIC_InitSr.NVIC_IRQChannel = EXTI7_0_IRQn;
+    NVIC_InitSr.NVIC_IRQChannelPreemptionPriority = 0;
+    NVIC_InitSr.NVIC_IRQChannelSubPriority = 1;
+    NVIC_InitSr.NVIC_IRQChannelCmd = ENABLE;
+    NVIC_Init(&NVIC_InitSr);
+
+    return;
+}
+
+void APP_TIM_INIT(void)
+{
+    RCC_APB2PeriphClockCmd(RCC_APB2Periph_TIM1, ENABLE);
+    NVIC_InitTypeDef NVIC_InitSr = {0};
+    TIM_ICInitTypeDef TIM_ICInitSr = {0};
+    TIM_TimeBaseInitTypeDef TIM_TBInitSr = {0};
+
+    /* 24 MHz must drive 750 us */
+    /* We can assume that we want the timer to fire at a period of 25 us */
+    /* Which yields a rate of 40 kHz and will give the 750 us at count 30 */
+    /* and can be achieved with a total division of 600 */
+    TIM_TBInitSr.TIM_Period = 299;
+    TIM_TBInitSr.TIM_Prescaler = 59;
+    TIM_TBInitSr.TIM_ClockDivision = TIM_CKD_DIV1;
+    TIM_TBInitSr.TIM_CounterMode = TIM_CounterMode_Up;
+    TIM_TimeBaseInit(TIM1, &TIM_TBInitSr);
+
+    TIM_ICStructInit(&TIM_ICInitSr);
+    TIM_ICInitSr.TIM_Channel = TIM_Channel_2;
+    TIM_ICInitSr.TIM_ICPrescaler = TIM_ICPSC_DIV1;
+    TIM_ICInitSr.TIM_ICFilter = 0;
+    TIM_ICInitSr.TIM_ICPolarity = TIM_ICPolarity_Falling;
+    TIM_ICInitSr.TIM_ICSelection = TIM_ICSelection_DirectTI;
+    TIM_ICInit(TIM1, &TIM_ICInitSr);
+
+    TIM_SelectOnePulseMode(TIM1, TIM_OPMode_Single);
+    TIM_SelectInputTrigger(TIM1, TIM_TS_TI2FP2);
+    TIM_SelectSlaveMode(TIM1, TIM_SlaveMode_Reset);
+    TIM_ITConfig(TIM1, TIM_IT_Update, ENABLE);
+
+    NVIC_InitSr.NVIC_IRQChannel = TIM1_UP_IRQn;
+    NVIC_InitSr.NVIC_IRQChannelCmd = ENABLE;
+    NVIC_InitSr.NVIC_IRQChannelPreemptionPriority = 1;
+    NVIC_InitSr.NVIC_IRQChannelSubPriority = 0;
+    NVIC_Init(&NVIC_InitSr);
+    return;
+}
+
+// no usart init yet at this point in the project
+void USARTx_CFG(void)
+{
+    GPIO_InitTypeDef  GPIO_InitStructure = {0};
+    USART_InitTypeDef USART_InitStructure = {0};
+
+    RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOD | RCC_APB2Periph_USART1, ENABLE);
+
+    /* USART1 TX-->D.5   RX-->D.6 */
+    GPIO_InitStructure.GPIO_Pin = GPIO_Pin_5;
+    GPIO_InitStructure.GPIO_Speed = GPIO_Speed_30MHz;
+    GPIO_InitStructure.GPIO_Mode = GPIO_Mode_AF_PP;
+    GPIO_Init(GPIOD, &GPIO_InitStructure);
+    GPIO_InitStructure.GPIO_Pin = GPIO_Pin_6;
+    GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IN_FLOATING;
+    GPIO_Init(GPIOD, &GPIO_InitStructure);
+
+    USART_InitStructure.USART_BaudRate = 115200;
+    USART_InitStructure.USART_WordLength = USART_WordLength_8b;
+    USART_InitStructure.USART_StopBits = USART_StopBits_1;
+    USART_InitStructure.USART_Parity = USART_Parity_No;
+    USART_InitStructure.USART_HardwareFlowControl = USART_HardwareFlowControl_None;
+    USART_InitStructure.USART_Mode = USART_Mode_Tx | USART_Mode_Rx;
+
+    USART_Init(USART1, &USART_InitStructure);
+    USART_Cmd(USART1, ENABLE);
+}
+
+/*********************************************************************
+ * @fn      main
+ *
+ * @brief   Main program.
+ *
+ * @return  none
+ */
+int main(void)
+{
+    NVIC_PriorityGroupConfig(NVIC_PriorityGroup_1);
+    SystemCoreClockUpdate();
+    Delay_Init();
+    APP_GPIO_INIT();
+    APP_INTC_INIT();
+    APP_TIM_INIT();
+
+    while(1)
+    {
+        // spin
+    }
+}
