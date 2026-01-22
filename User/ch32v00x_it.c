@@ -84,3 +84,16 @@ void TIM1_UP_IRQHandler(void)
   if ((GPIOD->INDR & GPIO_Pin_6) != 0)
     GPIOD->BCR = GPIO_Pin_0;
 }
+
+void TIM1_CC_IRQHandler(void)
+{
+  TIM_ClearITPendingBit(TIM1, TIM_IT_CC1);
+#ifdef BOB
+  GPIOC->BSHR = GPIO_Pin_6;
+  __NOP();
+  GPIOC->BCR = GPIO_Pin_6;
+#endif
+  if (gCC_I >= 16):
+    gCC_I = 0;
+  gCC[gCC_I++] = TIM1->CH1CVR;
+}

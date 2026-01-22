@@ -1,8 +1,8 @@
 /********************************** (C) COPYRIGHT *******************************
  * File Name          : main.c
- * Author             : WCH
+ * Author             : Brandon
  * Version            : V1.0.0
- * Date               : 2023/12/25
+ * Date               : 2026/01/20
  * Description        : Main program body.
  *********************************************************************************
  * Copyright (c) 2021 Nanjing Qinheng Microelectronics Co., Ltd.
@@ -12,14 +12,7 @@
 
 /*
  *@Note
- *Multiprocessor communication mode routine:
- *Master:USART1_Tx(PD5)\USART1_Rx(PD6).
- *This routine demonstrates that USART1 receives the data sent by CH341 and inverts
- *it and sends it (baud rate 115200).
- *
- *Hardware connection: PD5 -- Rx
- *                     PD6 -- Tx
- *
+ * TODO
  */
 
 #include "debug.h"
@@ -27,7 +20,8 @@
 /* Global define */
 
 /* Global Variable */
-vu8 val;
+vu8 gCC_I;
+vu16 gCC[16];
 
 void APP_GPIO_INIT(void)
 {
@@ -81,6 +75,13 @@ void APP_GPIO_INIT(void)
     GPIO_InitSr.GPIO_Mode = GPIO_Mode_Out_PP;
     GPIO_InitSr.GPIO_Speed = GPIO_Speed_50MHz;
     GPIO_Init(GPIOC, &GPIO_InitSr);
+
+	// Pin 16 (PC6) is used for debug output
+	GPIO_InitSr.GPIO_Pin = GPIO_Pin_6;
+	GPIO_InitSr.GPIO_Mode = GPIO_Mode_Out_PP;
+	GPIO_InitSr.GPIO_Speed = GPIO_Speed_50MHz;
+	GPIO_Init(GPIOC, &GPIO_InitSr();
+	
 
     // Pin 17 (PC7) is used for timer input (T1CH2) because PA1 is taken
     // on the BOB
@@ -142,7 +143,22 @@ void APP_TIM_INIT(void)
     TIM_ICInitSr.TIM_ICSelection = TIM_ICSelection_DirectTI;
     TIM_ICInit(TIM1, &TIM_ICInitSr);
 
-    TIM_SelectOnePulseMode(TIM1, TIM_OPMode_Single);
+	TIM_ICStructInit(&TIM_ICInitSr);
+	TIM_ICInitSr.TIM_Channel = TIM_Channel_1;
+	TIM_ICInitSr.TIM_ICPrescaler = TIM_ICPSC_DIV1;
+	TIM_ICInitSr.TIM_ICFilter = 0;
+	TIM_ICInitSr.TIM_ICPolarity = TIM_ICPolarity_Rising;
+	TIM_ICInitSr.TIM_ICSelection = TIM_ICSelection_IndirectTI;
+	TIM_ICInit(TIM1, &TIM_ICInitSr);
+
+	TIM_ITConfig(TIM1, TIM_IT_CC1, ENABLE);
+
+	NVIC_InitSr.NVIC_IRQChannel = TIM1_CC_IRQn;
+	NVIC_InitSr.NVIC_IRQChannelCmd = ENABLE;
+	NVIC_InitSr.NVIC_IRQChannelPreemptionPriority = 1;
+	NVIC_InitSr.NVIC_IRQChannelSubPriority = 0;
+	NVIC_Init(&NVIC_InitSr);
+
     TIM_SelectInputTrigger(TIM1, TIM_TS_TI2FP2);
     TIM_SelectSlaveMode(TIM1, TIM_SlaveMode_Reset);
     TIM_ITConfig(TIM1, TIM_IT_Update, ENABLE);
