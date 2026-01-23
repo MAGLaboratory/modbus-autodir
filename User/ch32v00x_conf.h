@@ -36,7 +36,7 @@
 
 /* Global Variables */
 extern vu8 gCC_I;
-extern vu16 gCC[];
+extern vu16 gCC[C_LEN_CC];
 
 #endif /* __CH32V00x_CONF_H */
 

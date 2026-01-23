@@ -82,7 +82,6 @@ void APP_GPIO_INIT(void)
 	GPIO_InitSr.GPIO_Speed = GPIO_Speed_50MHz;
 	GPIO_Init(GPIOC, &GPIO_InitSr);
 	
-
     // Pin 17 (PC7) is used for timer input (T1CH2) because PA1 is taken
     // on the BOB
     GPIO_InitSr.GPIO_Pin = GPIO_Pin_7;
@@ -91,6 +90,12 @@ void APP_GPIO_INIT(void)
     GPIO_Init(GPIOC, &GPIO_InitSr);
 
     GPIO_PinRemapConfig(GPIO_PartialRemap1_TIM1, ENABLE);
+
+    // Pin 20 (PD3) is used for t1ch4 output 
+    GPIO_InitSr.GPIO_Pin = GPIO_Pin_3;
+    GPIO_InitSr.GPIO_Mode = GPIO_Mode_AF_PP;
+    GPIO_InitSr.GPIO_Speed = GPIO_Speed_50MHz;
+    GPIO_Init(GPIOD, &GPIO_InitSr);
 
 #endif
 
@@ -123,22 +128,15 @@ void APP_TIM_INIT(void)
     RCC_APB2PeriphClockCmd(RCC_APB2Periph_TIM1, ENABLE);
     NVIC_InitTypeDef NVIC_InitSr = {0};
     TIM_ICInitTypeDef TIM_ICInitSr = {0};
+    TIM_OCInitTypeDef TIM_OCInitSr = {0};
     TIM_TimeBaseInitTypeDef TIM_TBInitSr = {0};
 
     /* 24 MHz must drive 750 us */
-    TIM_TBInitSr.TIM_Period = 299;
-    TIM_TBInitSr.TIM_Prescaler = 59;
+    TIM_TBInitSr.TIM_Period = 999;
+    TIM_TBInitSr.TIM_Prescaler = 51;
     TIM_TBInitSr.TIM_ClockDivision = TIM_CKD_DIV1;
     TIM_TBInitSr.TIM_CounterMode = TIM_CounterMode_Up;
     TIM_TimeBaseInit(TIM1, &TIM_TBInitSr);
-
-    TIM_ICStructInit(&TIM_ICInitSr);
-    TIM_ICInitSr.TIM_Channel = TIM_Channel_2;
-    TIM_ICInitSr.TIM_ICPrescaler = TIM_ICPSC_DIV1;
-    TIM_ICInitSr.TIM_ICFilter = 0;
-    TIM_ICInitSr.TIM_ICPolarity = TIM_ICPolarity_Falling;
-    TIM_ICInitSr.TIM_ICSelection = TIM_ICSelection_DirectTI;
-    TIM_ICInit(TIM1, &TIM_ICInitSr);
 
 	TIM_ICStructInit(&TIM_ICInitSr);
 	TIM_ICInitSr.TIM_Channel = TIM_Channel_1;
@@ -147,8 +145,30 @@ void APP_TIM_INIT(void)
 	TIM_ICInitSr.TIM_ICPolarity = TIM_ICPolarity_Rising;
 	TIM_ICInitSr.TIM_ICSelection = TIM_ICSelection_IndirectTI;
 	TIM_ICInit(TIM1, &TIM_ICInitSr);
-
 	TIM_ITConfig(TIM1, TIM_IT_CC1, ENABLE);
+
+    TIM_ICStructInit(&TIM_ICInitSr);
+    TIM_ICInitSr.TIM_Channel = TIM_Channel_2;
+    TIM_ICInitSr.TIM_ICPrescaler = TIM_ICPSC_DIV1;
+    TIM_ICInitSr.TIM_ICFilter = 0;
+    TIM_ICInitSr.TIM_ICPolarity = TIM_ICPolarity_Falling;
+    TIM_ICInitSr.TIM_ICSelection = TIM_ICSelection_DirectTI;
+    TIM_ICInit(TIM1, &TIM_ICInitSr);
+    TIM_ITConfig(TIM1, TIM_IT_CC2, ENABLE);
+
+    TIM_OCStructInit(&TIM_OCInitSr);
+    TIM_OCInitSr.TIM_OCMode = TIM_OCMode_PWM1;
+    TIM_OCInitSr.TIM_OutputState = TIM_OutputState_Enable;
+    TIM_OCInitSr.TIM_OutputNState = TIM_OutputNState_Disable;
+    TIM_OCInitSr.TIM_Pulse = 360;
+    TIM_OCInitSr.TIM_OCPolarity = TIM_OCPolarity_High;
+    TIM_OCInitSr.TIM_OCNPolarity = TIM_OCNPolarity_High;
+    TIM_OCInitSr.TIM_OCIdleState = TIM_OCIdleState_Reset;
+    TIM_OCInitSr.TIM_OCNIdleState = TIM_OCNIdleState_Reset;
+    TIM_OC4Init(TIM1, &TIM_OCInitSr);
+    TIM_ITConfig(TIM1, TIM_IT_CC4, ENABLE);
+
+    TIM_CtrlPWMOutputs(TIM1, ENABLE);
 
 	NVIC_InitSr.NVIC_IRQChannel = TIM1_CC_IRQn;
 	NVIC_InitSr.NVIC_IRQChannelCmd = ENABLE;
@@ -157,7 +177,8 @@ void APP_TIM_INIT(void)
 	NVIC_Init(&NVIC_InitSr);
 
     TIM_SelectInputTrigger(TIM1, TIM_TS_TI2FP2);
-    TIM_SelectSlaveMode(TIM1, TIM_SlaveMode_Reset);
+    TIM_SelectSlaveMode(TIM1, TIM_SlaveMode_Trigger);
+    TIM_SelectOnePulseMode(TIM1, TIM_OPMode_Single);
     TIM_ITConfig(TIM1, TIM_IT_Update, ENABLE);
 
     NVIC_InitSr.NVIC_IRQChannel = TIM1_UP_IRQn;
@@ -165,7 +186,6 @@ void APP_TIM_INIT(void)
     NVIC_InitSr.NVIC_IRQChannelPreemptionPriority = 1;
     NVIC_InitSr.NVIC_IRQChannelSubPriority = 0;
     NVIC_Init(&NVIC_InitSr);
-    TIM_Cmd(TIM1, ENABLE);
     return;
 }
 
