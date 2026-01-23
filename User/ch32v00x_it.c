@@ -15,6 +15,7 @@ void NMI_Handler(void) __attribute__((interrupt("WCH-Interrupt-fast")));
 void HardFault_Handler(void) __attribute__((interrupt("WCH-Interrupt-fast")));
 void EXTI7_0_IRQHandler(void) __attribute__((interrupt("WCH-Interrupt-fast")));
 void TIM1_UP_IRQHandler(void) __attribute__((interrupt("WCH-Interrupt-fast")));
+void TIM1_CC_IRQHandler(void) __attribute__((interrupt("WCH-Interrupt-fast")));
 
 /*********************************************************************
  * @fn      NMI_Handler
@@ -68,7 +69,6 @@ void EXTI7_0_IRQHandler(void)
       GPIOD->BCR = GPIO_Pin_5;
 #endif
       GPIOD->BSHR = GPIO_Pin_0;
-      TIM_Cmd(TIM1, ENABLE);
     }
   }
 }
@@ -93,7 +93,8 @@ void TIM1_CC_IRQHandler(void)
   __NOP();
   GPIOC->BCR = GPIO_Pin_6;
 #endif
-  if (gCC_I >= 16):
+  if (gCC_I >= C_LEN_CC)
     gCC_I = 0;
+
   gCC[gCC_I++] = TIM1->CH1CVR;
 }

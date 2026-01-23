@@ -32,6 +32,11 @@
 
 /* Project defines */
 #define BOB (1)
+#define C_LEN_CC (16)
+
+/* Global Variables */
+extern vu8 gCC_I;
+extern vu16 gCC[];
 
 #endif /* __CH32V00x_CONF_H */
 

@@ -21,7 +21,7 @@
 
 /* Global Variable */
 vu8 gCC_I;
-vu16 gCC[16];
+vu16 gCC[C_LEN_CC];
 
 void APP_GPIO_INIT(void)
 {
@@ -80,7 +80,7 @@ void APP_GPIO_INIT(void)
 	GPIO_InitSr.GPIO_Pin = GPIO_Pin_6;
 	GPIO_InitSr.GPIO_Mode = GPIO_Mode_Out_PP;
 	GPIO_InitSr.GPIO_Speed = GPIO_Speed_50MHz;
-	GPIO_Init(GPIOC, &GPIO_InitSr();
+	GPIO_Init(GPIOC, &GPIO_InitSr);
 	
 
     // Pin 17 (PC7) is used for timer input (T1CH2) because PA1 is taken
@@ -126,9 +126,6 @@ void APP_TIM_INIT(void)
     TIM_TimeBaseInitTypeDef TIM_TBInitSr = {0};
 
     /* 24 MHz must drive 750 us */
-    /* We can assume that we want the timer to fire at a period of 25 us */
-    /* Which yields a rate of 40 kHz and will give the 750 us at count 30 */
-    /* and can be achieved with a total division of 600 */
     TIM_TBInitSr.TIM_Period = 299;
     TIM_TBInitSr.TIM_Prescaler = 59;
     TIM_TBInitSr.TIM_ClockDivision = TIM_CKD_DIV1;
@@ -168,6 +165,7 @@ void APP_TIM_INIT(void)
     NVIC_InitSr.NVIC_IRQChannelPreemptionPriority = 1;
     NVIC_InitSr.NVIC_IRQChannelSubPriority = 0;
     NVIC_Init(&NVIC_InitSr);
+    TIM_Cmd(TIM1, ENABLE);
     return;
 }
 
