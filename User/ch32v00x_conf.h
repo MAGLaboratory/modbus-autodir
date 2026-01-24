@@ -33,10 +33,15 @@
 /* Project defines */
 #define BOB (1)
 #define C_LEN_CC (16)
+#define C_NUM_BAUD (8)
 
 /* Global Variables */
 extern vu8 gCC_I;
 extern vu16 gCC[C_LEN_CC];
+
+extern u8 gBAUD_Num;
+extern const u16 gBAUD_Per[C_NUM_BAUD];
+extern const u16 gBAUD_CC[C_NUM_BAUD];
 
 #endif /* __CH32V00x_CONF_H */
 

@@ -68,7 +68,6 @@ void EXTI7_0_IRQHandler(void)
       __NOP();
       GPIOD->BCR = GPIO_Pin_5;
 #endif
-      GPIOD->BSHR = GPIO_Pin_0;
       TIM1->SMCFGR &= (u16)~(0x2); // set slave mode to reset
       TIM1->CTLR1 &= (u16)~TIM_OPM; // set to repetitive mode
       TIM1->CTLR1 |= TIM_CEN; // one pulse mode
@@ -86,12 +85,32 @@ void TIM1_UP_IRQHandler(void)
 #endif
   if ((GPIOD->INDR & GPIO_Pin_6) != RESET)
   {
-    GPIOD->BCR = GPIO_Pin_0;
     TIM1->CTLR1 &= (u16)~TIM_CEN; // disable timer
-    TIM1->CH4CVR = (u16)360;
-    TIM1->INTFR = (u16)~TIM_IT_CC4; // don't touch this
     TIM1->SMCFGR |= TIM_SlaveMode_Trigger; // set slave mode to trigger
     TIM1->CTLR1 |= TIM_OPM; // one pulse mode
+
+    if (gCC_I > 0)
+    {
+      // minimum counts for bit transitions
+      u16 min_cnt = gCC[0];
+      for (u8 i = 1; i < gCC_I; i++)
+      {
+        if (gCC[i] < min_cnt)
+          min_cnt = gCC[i];
+      }
+      gCC_I = 0;
+
+      // look through baud rates
+      for (gBAUD_Num = 0; gBAUD_Num < C_NUM_BAUD - 1; gBAUD_Num++)
+      {
+        if (min_cnt <= gBAUD_Per[gBAUD_Num])
+          break;
+      }
+      gBAUD_Num = 7 - gBAUD_Num;
+    }
+
+    TIM1->CH4CVR = (u16)gBAUD_CC[gBAUD_Num];
+    TIM1->INTFR = (u16)~TIM_IT_CC4; // don't touch this, we need this
   }
 }
 
@@ -105,10 +124,8 @@ void TIM1_CC_IRQHandler(void)
     __NOP();
     GPIOC->BCR = GPIO_Pin_6;
 #endif
-    if (gCC_I >= C_LEN_CC)
-      gCC_I = 0;
-
-    gCC[gCC_I++] = TIM1->CH1CVR;
+    if (gCC_I < C_LEN_CC)
+      gCC[gCC_I++] = TIM1->CH1CVR;
   }
   if ((TIM1->INTFR & TIM_IT_CC2) != RESET)
   {
@@ -122,10 +139,8 @@ void TIM1_CC_IRQHandler(void)
 #endif
     if (ch2 < 1000 && ch2 > ch1)
     {
-      if (gCC_I >= C_LEN_CC)
-        gCC_I = 0;
-
-      gCC[gCC_I++] = ch2 - ch1 + 1;
+      if (gCC_I < C_LEN_CC)
+        gCC[gCC_I++] = ch2 - ch1 + 1;
     }
   }
   if ((TIM1->INTFR & TIM_IT_CC4) != RESET)

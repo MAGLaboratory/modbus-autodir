@@ -23,6 +23,46 @@
 vu8 gCC_I;
 vu16 gCC[C_LEN_CC];
 
+/*
+ * Baud rates
+ *
+ * 0:   1200
+ * 1:   2400
+ * 2:   4800
+ * 3:   9600
+ * 4:  19200
+ * 5:  38400
+ * 6:  76800
+ * 7: 115200
+ */
+
+ u8 gBAUD_Num = 5;
+
+// the following period calculations are reversed
+const u16 gBAUD_Per[C_NUM_BAUD] = 
+{
+    5,
+    9,
+    18,
+    36,
+    72,
+    144,
+    288,
+    0
+};
+
+const u16 gBAUD_CC[C_NUM_BAUD] =
+{
+    5769,
+    2884,
+    1442,
+    721,
+    360,
+    346,
+    346,
+    346
+};
+
 void APP_GPIO_INIT(void)
 {
     GPIO_InitTypeDef GPIO_InitSr = {0};
@@ -132,7 +172,7 @@ void APP_TIM_INIT(void)
     TIM_TimeBaseInitTypeDef TIM_TBInitSr = {0};
 
     /* 24 MHz must drive 750 us */
-    TIM_TBInitSr.TIM_Period = 999;
+    TIM_TBInitSr.TIM_Period = 5769;
     TIM_TBInitSr.TIM_Prescaler = 51;
     TIM_TBInitSr.TIM_ClockDivision = TIM_CKD_DIV1;
     TIM_TBInitSr.TIM_CounterMode = TIM_CounterMode_Up;
