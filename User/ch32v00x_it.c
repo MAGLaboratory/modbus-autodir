@@ -48,7 +48,7 @@ void HardFault_Handler(void)
 
 void EXTI7_0_IRQHandler(void)
 {
-  if (EXTI_GetITStatus(EXTI_Line6)!=RESET)
+  if ((EXTI->INTFR & EXTI_Line6) != RESET)
   {
     EXTI->INTFR = EXTI_Line6;
     if ((GPIOD->INDR & GPIO_Pin_6) != RESET)
@@ -69,17 +69,16 @@ void EXTI7_0_IRQHandler(void)
       GPIOD->BCR = GPIO_Pin_5;
 #endif
       GPIOD->BSHR = GPIO_Pin_0;
-      TIM_SelectSlaveMode(TIM1, TIM_SlaveMode_Reset);
-      TIM_SelectOnePulseMode(TIM1, TIM_OPMode_Repetitive);
-      TIM_Cmd(TIM1, ENABLE);
-      TIM_GenerateEvent(TIM1, TIM_EventSource_Update);
+      TIM1->SMCFGR &= (u16)~(0x2); // set slave mode to reset
+      TIM1->CTLR1 &= (u16)~TIM_OPM; // set to repetitive mode
+      TIM1->CTLR1 |= TIM_CEN; // one pulse mode
     }
   }
 }
 
 void TIM1_UP_IRQHandler(void)
 {
-  TIM_ClearITPendingBit(TIM1, TIM_IT_Update);
+  TIM1->INTFR = (u16)~TIM_IT_Update;
 #ifdef BOB
   GPIOC->BSHR = GPIO_Pin_0;
   __NOP();
@@ -88,19 +87,19 @@ void TIM1_UP_IRQHandler(void)
   if ((GPIOD->INDR & GPIO_Pin_6) != RESET)
   {
     GPIOD->BCR = GPIO_Pin_0;
-    TIM_Cmd(TIM1, DISABLE);
+    TIM1->CTLR1 &= (u16)~TIM_CEN; // disable timer
     TIM1->CH4CVR = (u16)360;
-    TIM_ClearITPendingBit(TIM1, TIM_IT_CC4); // don't touch this
-    TIM_SelectSlaveMode(TIM1, TIM_SlaveMode_Trigger);
-    TIM_SelectOnePulseMode(TIM1, TIM_OPMode_Single);
+    TIM1->INTFR = (u16)~TIM_IT_CC4; // don't touch this
+    TIM1->SMCFGR |= TIM_SlaveMode_Trigger; // set slave mode to trigger
+    TIM1->CTLR1 |= TIM_OPM; // one pulse mode
   }
 }
 
 void TIM1_CC_IRQHandler(void)
 {
-  if (TIM_GetITStatus(TIM1, TIM_IT_CC1) != RESET)
+  if ((TIM1->INTFR & TIM_IT_CC1) != RESET)
   {
-    TIM_ClearITPendingBit(TIM1, TIM_IT_CC1);
+    TIM1->INTFR = (u16)~TIM_IT_CC1;
 #ifdef BOB
     GPIOC->BSHR = GPIO_Pin_6;
     __NOP();
@@ -111,9 +110,9 @@ void TIM1_CC_IRQHandler(void)
 
     gCC[gCC_I++] = TIM1->CH1CVR;
   }
-  if (TIM_GetITStatus(TIM1, TIM_IT_CC2) != RESET)
+  if ((TIM1->INTFR & TIM_IT_CC2) != RESET)
   {
-    TIM_ClearITPendingBit(TIM1, TIM_IT_CC2);
+    TIM1->INTFR = (u16)~TIM_IT_CC2;
     u16 ch2 = TIM1->CH2CVR;
     u16 ch1 = TIM1->CH1CVR;
 #ifdef BOB
@@ -129,9 +128,9 @@ void TIM1_CC_IRQHandler(void)
       gCC[gCC_I++] = ch2 - ch1 + 1;
     }
   }
-  if (TIM_GetITStatus(TIM1, TIM_IT_CC4) != RESET)
+  if ((TIM1->INTFR & TIM_IT_CC4) != RESET)
   {
-    TIM_ClearITPendingBit(TIM1, TIM_IT_CC4);
-    TIM1->CH4CVR = (u16)0;
+    TIM1->INTFR = (u16)~TIM_IT_CC4;
+    TIM1->CH4CVR = (u16)0; // set the pwm output low
   }
 }
