@@ -13,7 +13,6 @@
 
 void NMI_Handler(void) __attribute__((interrupt("WCH-Interrupt-fast")));
 void HardFault_Handler(void) __attribute__((interrupt("WCH-Interrupt-fast")));
-void EXTI7_0_IRQHandler(void) __attribute__((interrupt("WCH-Interrupt-fast")));
 void TIM1_UP_IRQHandler(void) __attribute__((interrupt("WCH-Interrupt-fast")));
 void TIM1_CC_IRQHandler(void) __attribute__((interrupt("WCH-Interrupt-fast")));
 
@@ -46,49 +45,19 @@ void HardFault_Handler(void)
   }
 }
 
-void EXTI7_0_IRQHandler(void)
-{
-  if ((EXTI->INTFR & EXTI_Line6) != RESET)
-  {
-    EXTI->INTFR = EXTI_Line6;
-    if ((GPIOD->INDR & GPIO_Pin_6) != RESET)
-    {
-      // code for GPIO high
-#ifdef BOB
-      GPIOD->BSHR = GPIO_Pin_4;
-      __NOP();
-      GPIOD->BCR = GPIO_Pin_4;
-#endif
-    }
-    else
-    {
-      // code for GPIO low
-#ifdef BOB
-      GPIOD->BSHR = GPIO_Pin_5;
-      __NOP();
-      GPIOD->BCR = GPIO_Pin_5;
-#endif
-      TIM1->SMCFGR &= (u16)~(0x2); // set slave mode to reset
-      TIM1->CTLR1 &= (u16)~TIM_OPM; // set to repetitive mode
-      TIM1->CTLR1 |= TIM_CEN; // one pulse mode
-    }
-  }
-}
-
 void TIM1_UP_IRQHandler(void)
 {
-  TIM1->INTFR = (u16)~TIM_IT_Update;
 #ifdef BOB
   GPIOC->BSHR = GPIO_Pin_0;
-  __NOP();
-  GPIOC->BCR = GPIO_Pin_0;
 #endif
+  TIM1->INTFR = (u16)~TIM_IT_Update; // clear timer flag
   if ((GPIOD->INDR & GPIO_Pin_6) != RESET)
   {
     TIM1->CTLR1 &= (u16)~TIM_CEN; // disable timer
     TIM1->SMCFGR |= TIM_SlaveMode_Trigger; // set slave mode to trigger
     TIM1->CTLR1 |= TIM_OPM; // one pulse mode
 
+    // find baud rate
     if (gCC_I > 0)
     {
       // minimum counts for bit transitions
@@ -109,43 +78,58 @@ void TIM1_UP_IRQHandler(void)
       gBAUD_Num = 7 - gBAUD_Num;
     }
 
-    TIM1->CH4CVR = (u16)gBAUD_CC[gBAUD_Num];
+    // set timer baud rate from found baud rate
+    TIM1->CH4CVR = (u16)gBAUD_OC[gBAUD_Num];
     TIM1->INTFR = (u16)~TIM_IT_CC4; // don't touch this, we need this
+    // the timer compare flag 4 needs to be reset because it becomes set
+    // during the execution of the `TIM1_CC_IRQHandler` after we set OC4 to 0
   }
+#ifdef BOB
+  GPIOC->BCR = GPIO_Pin_0;
+#endif
 }
 
 void TIM1_CC_IRQHandler(void)
 {
+#ifdef BOB
+    GPIOC->BSHR = GPIO_Pin_6;
+#endif
+  // cc1 (rising edge)
   if ((TIM1->INTFR & TIM_IT_CC1) != RESET)
   {
-    TIM1->INTFR = (u16)~TIM_IT_CC1;
-#ifdef BOB
-    GPIOC->BSHR = GPIO_Pin_6;
-    __NOP();
-    GPIOC->BCR = GPIO_Pin_6;
-#endif
+    TIM1->INTFR = (u16)~TIM_IT_CC1; // clear interrupt flag
+    // bit period recording
     if (gCC_I < C_LEN_CC)
-      gCC[gCC_I++] = TIM1->CH1CVR;
+    {
+      // plus one compensation determined from testing
+      // likely because of a race condition between the counter and the edge
+      gCC[gCC_I++] = TIM1->CH1CVR + 1;
+    }
   }
+  // cc2 (falling edge)
   if ((TIM1->INTFR & TIM_IT_CC2) != RESET)
   {
-    TIM1->INTFR = (u16)~TIM_IT_CC2;
+    TIM1->INTFR = (u16)~TIM_IT_CC2; // clear interrupt flag
+    // bit period recording
     u16 ch2 = TIM1->CH2CVR;
     u16 ch1 = TIM1->CH1CVR;
-#ifdef BOB
-    GPIOC->BSHR = GPIO_Pin_6;
-    __NOP();
-    GPIOC->BCR = GPIO_Pin_6;
-#endif
     if (ch2 < 1000 && ch2 > ch1)
     {
       if (gCC_I < C_LEN_CC)
-        gCC[gCC_I++] = ch2 - ch1 + 1;
+        gCC[gCC_I++] = ch2 - ch1;
     }
+    // timer setting change
+    TIM1->SMCFGR &= (u16)~(0x2); // set slave mode to reset
+    TIM1->CTLR1 &= (u16)~TIM_OPM; // set to repetitive mode
+    TIM1->CTLR1 |= TIM_CEN; // run the timer continuously
   }
+  // cc4 (direction output low)
   if ((TIM1->INTFR & TIM_IT_CC4) != RESET)
   {
     TIM1->INTFR = (u16)~TIM_IT_CC4;
     TIM1->CH4CVR = (u16)0; // set the pwm output low
   }
+#ifdef BOB
+  GPIOC->BCR = GPIO_Pin_6;
+#endif
 }

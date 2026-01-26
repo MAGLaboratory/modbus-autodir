@@ -1,18 +1,30 @@
-/********************************** (C) COPYRIGHT *******************************
+/********************************** (C) COPYRIGHT *****************************
  * File Name          : main.c
  * Author             : Brandon
  * Version            : V1.0.0
  * Date               : 2026/01/20
  * Description        : Main program body.
- *********************************************************************************
+ ******************************************************************************
  * Copyright (c) 2021 Nanjing Qinheng Microelectronics Co., Ltd.
  * Attention: This software (modified or not) and binary are used for 
  * microcontroller manufactured by Nanjing Qinheng Microelectronics.
- *******************************************************************************/
+ *****************************************************************************/
 
 /*
  *@Note
- * TODO
+ * This automatic direction finder operates on modbus / RS485 lines and
+ * automatically sets the "direction" signal on an RS485 transciever IC.
+ * 
+ * The direction output is now completed with the `T1CH4` output compare set
+ * to PWM mode. `T1CH2` is configured for falling edge detection.  The timer is
+ * initially `triggered` in `single pulse` mode.  The timer is later set to
+ * `reset` on the same `T1CH2` and repeat continuously.
+ *
+ * While the output and timebase are configured, the timer's `T1CH2` (falling)
+ * and `T1CH1` (rising) edges are recorded and kept in `gCC` for BAUD rate
+ * calculation.  The midpoints between baud rates based on the current CC rate
+ * are recorded and the rate immediately lower than that midpoint is selected as
+ * the current rate.
  */
 
 #include "debug.h"
@@ -36,9 +48,10 @@ vu16 gCC[C_LEN_CC];
  * 7: 115200
  */
 
- u8 gBAUD_Num = 5;
+ u8 gBAUD_Num = 5; // the default rate that this site uses is 38400
 
-// the following period calculations are reversed
+// the following period calculations are reversed from the previous baud
+// enumerations
 const u16 gBAUD_Per[C_NUM_BAUD] = 
 {
     5,
@@ -51,7 +64,8 @@ const u16 gBAUD_Per[C_NUM_BAUD] =
     0
 };
 
-const u16 gBAUD_CC[C_NUM_BAUD] =
+// the following is for the output comparison `T1CH4`
+const u16 gBAUD_OC[C_NUM_BAUD] =
 {
     5769,
     2884,
@@ -142,27 +156,6 @@ void APP_GPIO_INIT(void)
     return;
 }
 
-void APP_INTC_INIT(void)
-{
-    EXTI_InitTypeDef EXTI_InitSr = {0};
-    NVIC_InitTypeDef NVIC_InitSr = {0};
-
-    GPIO_EXTILineConfig(GPIO_PortSourceGPIOD, GPIO_PinSource6);
-    EXTI_InitSr.EXTI_Line = EXTI_Line6;
-    EXTI_InitSr.EXTI_Mode = EXTI_Mode_Interrupt;
-    EXTI_InitSr.EXTI_Trigger = EXTI_Trigger_Rising_Falling;
-    EXTI_InitSr.EXTI_LineCmd = ENABLE;
-    EXTI_Init(&EXTI_InitSr);
-
-    NVIC_InitSr.NVIC_IRQChannel = EXTI7_0_IRQn;
-    NVIC_InitSr.NVIC_IRQChannelPreemptionPriority = 0;
-    NVIC_InitSr.NVIC_IRQChannelSubPriority = 1;
-    NVIC_InitSr.NVIC_IRQChannelCmd = ENABLE;
-    NVIC_Init(&NVIC_InitSr);
-
-    return;
-}
-
 void APP_TIM_INIT(void)
 {
     RCC_APB2PeriphClockCmd(RCC_APB2Periph_TIM1, ENABLE);
@@ -229,34 +222,6 @@ void APP_TIM_INIT(void)
     return;
 }
 
-// no usart init yet at this point in the project
-void USARTx_CFG(void)
-{
-    GPIO_InitTypeDef  GPIO_InitStructure = {0};
-    USART_InitTypeDef USART_InitStructure = {0};
-
-    RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOD | RCC_APB2Periph_USART1, ENABLE);
-
-    /* USART1 TX-->D.5   RX-->D.6 */
-    GPIO_InitStructure.GPIO_Pin = GPIO_Pin_5;
-    GPIO_InitStructure.GPIO_Speed = GPIO_Speed_30MHz;
-    GPIO_InitStructure.GPIO_Mode = GPIO_Mode_AF_PP;
-    GPIO_Init(GPIOD, &GPIO_InitStructure);
-    GPIO_InitStructure.GPIO_Pin = GPIO_Pin_6;
-    GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IN_FLOATING;
-    GPIO_Init(GPIOD, &GPIO_InitStructure);
-
-    USART_InitStructure.USART_BaudRate = 115200;
-    USART_InitStructure.USART_WordLength = USART_WordLength_8b;
-    USART_InitStructure.USART_StopBits = USART_StopBits_1;
-    USART_InitStructure.USART_Parity = USART_Parity_No;
-    USART_InitStructure.USART_HardwareFlowControl = USART_HardwareFlowControl_None;
-    USART_InitStructure.USART_Mode = USART_Mode_Tx | USART_Mode_Rx;
-
-    USART_Init(USART1, &USART_InitStructure);
-    USART_Cmd(USART1, ENABLE);
-}
-
 /*********************************************************************
  * @fn      main
  *
@@ -270,11 +235,10 @@ int main(void)
     SystemCoreClockUpdate();
     Delay_Init();
     APP_GPIO_INIT();
-    APP_INTC_INIT();
     APP_TIM_INIT();
 
     while(1)
     {
-        // spin
+        // spin.  all of the functionality is done in interrupts.
     }
 }
