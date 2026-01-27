@@ -83,8 +83,31 @@ void APP_GPIO_INIT(void)
     RCC_APB2PeriphClockCmd(RCC_APB2Periph_AFIO | RCC_APB2Periph_GPIOA | RCC_APB2Periph_GPIOC | RCC_APB2Periph_GPIOD, ENABLE);
 
 #ifdef SOP8
-    
-    // Pin 1 is used for USART and timer input
+    // Pin 1 (PD6) is used for USART and GPIO
+    GPIO_InitSr.GPIO_Pin = GPIO_Pin_6;
+    GPIO_InitSr.GPIO_Mode = GPIO_Mode_IPU;
+    GPIO_InitSr.GPIO_Speed = GPIO_Speed_50MHz;
+    GPIO_Init(GPIOD, &GPIO_InitSr);
+
+    // (PA1) is used for timer input
+    GPIO_InitSr.GPIO_Pin = GPIO_Pin_1;
+    GPIO_InitSr.GPIO_Mode = GPIO_Mode_IPU;
+    GPIO_InitSr.GPIO_Speed = GPIO_Speed_50MHz;
+    GPIO_Init(GPIOA, &GPIO_InitSr);
+
+    // Pin 2 is VSS
+
+    // Pin 4 is VDD
+
+    // Pins 3, 5, 6 are unused
+
+    // Pin 7 (PC4) is TIM1CH4 output
+    GPIO_InitSr.GPIO_Pin = GPIO_Pin_4;
+    GPIO_InitSr.GPIO_Mode = GPIO_Mode_AF_PP;
+    GPIO_InitSr.GPIO_Speed = GPIO_Speed_50MHz;
+    GPIO_Init(GPIOC, &GPIO_InitSr);
+
+    // Pin 8 is used for programming
 
 #endif
 #ifdef BOB
@@ -109,7 +132,7 @@ void APP_GPIO_INIT(void)
     // Pin 5 (PA1) is used for timer input
     GPIO_InitSr.GPIO_Pin = GPIO_Pin_1;
     GPIO_InitSr.GPIO_Mode = GPIO_Mode_IPU;
-    GPIO_InitSr.GPIO_Speed = GPIO_Speed_10MHz;
+    GPIO_InitSr.GPIO_Speed = GPIO_Speed_50MHz;
     GPIO_Init(GPIOA, &GPIO_InitSr);
 
     // Pin 6 (PA2) is used for output

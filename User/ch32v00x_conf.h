@@ -31,7 +31,8 @@
 #include <ch32v00x_opa.h>
 
 /* Project defines */
-#define BOB (1)
+//#define BOB (1)
+#define SOP8 (1)
 #define C_LEN_CC (32)
 #define C_NUM_BAUD (8)
 
