@@ -1,14 +1,15 @@
-/********************************** (C) COPYRIGHT *******************************
+/********************************* (C) COPYRIGHT *******************************
  * File Name          : ch32v00x_it.c
- * Author             : WCH
+ * Author             : B. Kirisaki (MAG Laboratory)
  * Version            : V1.0.0
- * Date               : 2023/12/25
+ * Date               : 2026/01/20
  * Description        : Main Interrupt Service Routines.
-*********************************************************************************
-* Copyright (c) 2021 Nanjing Qinheng Microelectronics Co., Ltd.
-* Attention: This software (modified or not) and binary are used for 
-* microcontroller manufactured by Nanjing Qinheng Microelectronics.
-*******************************************************************************/
+ *******************************************************************************
+ * Copyright (c) 2026 Makers, Artists, and Gadgeteers Laboratory, Inc.
+ * Copyright (c) 2021 Nanjing Qinheng Microelectronics Co., Ltd.
+ * Attention: This software (modified or not) and binary are used for 
+ * microcontroller manufactured by Nanjing Qinheng Microelectronics.
+ ******************************************************************************/
 #include <ch32v00x_it.h>
 
 void NMI_Handler(void) __attribute__((interrupt("WCH-Interrupt-fast")));
@@ -45,17 +46,27 @@ void HardFault_Handler(void)
   }
 }
 
+/*********************************************************************
+ * @fn      TIM1_UP_IRQHandler
+ *
+ * @brief   handles timer updates; most of the functionality happens during
+ * timer updates involving a bus idle state where the next baud rate is
+ * calculated
+ *
+ * @return  none
+ */
 void TIM1_UP_IRQHandler(void)
 {
 #ifdef BOB
   GPIOC->BSHR = GPIO_Pin_0;
 #endif
   TIM1->INTFR = (u16)~TIM_IT_Update; // clear timer flag
+  // the UART line is high
   if ((GPIOD->INDR & GPIO_Pin_6) != RESET)
   {
-    TIM1->CTLR1 &= (u16)~TIM_CEN; // disable timer
     TIM1->SMCFGR |= TIM_SlaveMode_Trigger; // set slave mode to trigger
     TIM1->CTLR1 |= TIM_OPM; // one pulse mode
+    TIM1->CTLR1 &= (u16)~TIM_CEN; // disable timer
 
     // find baud rate
     if (gCC_I > 0)
@@ -83,12 +94,22 @@ void TIM1_UP_IRQHandler(void)
     TIM1->INTFR = (u16)~TIM_IT_CC4; // don't touch this, we need this
     // the timer compare flag 4 needs to be reset because it becomes set
     // during the execution of the `TIM1_CC_IRQHandler` after we set OC4 to 0
+    // set timer period from the found baud rate
+    TIM1->ATRLR = (u16)(gBAUD_OC[gBAUD_Num] + 1U);
   }
 #ifdef BOB
   GPIOC->BCR = GPIO_Pin_0;
 #endif
 }
 
+/*********************************************************************
+ * @fn      TIM1_CC_IRQHandler
+ *
+ * @brief   handles timer comparisons; bit period data is recorded in this
+ * interrupt and some timer configuration for repetitive mode
+ *
+ * @return  none
+ */
 void TIM1_CC_IRQHandler(void)
 {
 #ifdef BOB

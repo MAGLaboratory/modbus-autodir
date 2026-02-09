@@ -1,10 +1,11 @@
 /********************************** (C) COPYRIGHT *****************************
  * File Name          : main.c
- * Author             : Brandon
+ * Author             : B. Kirisaki
  * Version            : V1.0.0
  * Date               : 2026/01/20
  * Description        : Main program body.
  ******************************************************************************
+ * Copyright (c) 2026 Makers, Artists, and Gadgeteers Laboratory, Inc.
  * Copyright (c) 2021 Nanjing Qinheng Microelectronics Co., Ltd.
  * Attention: This software (modified or not) and binary are used for 
  * microcontroller manufactured by Nanjing Qinheng Microelectronics.
@@ -101,10 +102,10 @@ void APP_GPIO_INIT(void)
 
     // Pins 3, 5, 6 are unused
 
-    // Pin 7 (PC4) is TIM1CH4 output
+    // Pin 7 (PC4) is TIM1CH4 output (DIR)
     GPIO_InitSr.GPIO_Pin = GPIO_Pin_4;
     GPIO_InitSr.GPIO_Mode = GPIO_Mode_AF_PP;
-    GPIO_InitSr.GPIO_Speed = GPIO_Speed_50MHz;
+    GPIO_InitSr.GPIO_Speed = GPIO_Speed_2MHz;
     GPIO_Init(GPIOC, &GPIO_InitSr);
 
     // Pin 8 is used for programming
@@ -188,7 +189,7 @@ void APP_TIM_INIT(void)
     TIM_TimeBaseInitTypeDef TIM_TBInitSr = {0};
 
     /* 24 MHz must drive 750 us */
-    TIM_TBInitSr.TIM_Period = 5769;
+    TIM_TBInitSr.TIM_Period = (u16)(gBAUD_OC[0] + 1U);
     TIM_TBInitSr.TIM_Prescaler = 51;
     TIM_TBInitSr.TIM_ClockDivision = TIM_CKD_DIV1;
     TIM_TBInitSr.TIM_CounterMode = TIM_CounterMode_Up;
